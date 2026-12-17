@@ -365,12 +365,19 @@ def choose_transition(run, stage, gate_decision):
         for o in options:
             if "revise" in (o.get("when") or ""):
                 return o["stage"]
+    if gate_decision == "approved":
+        # An approved gate moves forward: never take a revise/self-loop option.
+        options = [o for o in options
+                   if o["stage"] != stage["name"]
+                   and "revise" not in (o.get("when") or "").lower()] or options
+        if len(options) == 1:
+            return options[0]["stage"]
     title = (run["title"] + " " + run["prompt"]).lower()
     for o in options:
         when = (o.get("when") or "").lower()
-        if o["stage"] == "spec" and any(k in title for k in ("large", "redesign", "migration", "spec")):
+        if o["stage"] == "spec" and stage["name"] != "spec" and any(k in title for k in ("large", "redesign", "migration", "spec")):
             return o["stage"]
-        if o["stage"] == "research" and any(k in title for k in ("investigate", "unknown", "research", "why")):
+        if o["stage"] == "research" and stage["name"] != "research" and any(k in title for k in ("investigate", "unknown", "research", "why")):
             return o["stage"]
         if "duplicate" in when and any(k in title for k in ("duplicate of", "already done", "already fixed")):
             return o["stage"]

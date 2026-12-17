@@ -69,6 +69,15 @@ class EngineTests(unittest.TestCase):
         done = [r["stage"] for r in run["data"].get("stageResults", [])]
         self.assertIn("implement", done)
 
+    def test_approved_spec_gate_moves_to_implement(self):
+        # Regression: a prompt mentioning "spec" must not loop spec -> spec
+        # after the spec_signoff gate is approved.
+        run = {"title": "Add rate limiting to the public API",
+               "prompt": "Large change: spec first, then implement with tests."}
+        stage = app.DEFN["stages"]["spec"]
+        self.assertEqual(app.choose_transition(run, stage, "approved"), "implement")
+        self.assertEqual(app.choose_transition(run, stage, "revise"), "spec")
+
     def test_gate_approval_resumes(self):
         run_id = app.create_run("Gate test", "", source="test", start_stage="merge-gate")
         import time
