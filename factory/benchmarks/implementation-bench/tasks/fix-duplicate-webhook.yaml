@@ -1,0 +1,8 @@
+title: Fix duplicate processing on retried webhook deliveries
+prompt: Retried webhook deliveries can be processed twice when two workers handle the same event concurrently. Make ingestion idempotent and add regression tests.
+successCriteria: Deduplicates by delivery ID at the storage boundary, keeps response codes unchanged, and adds a passing concurrency test.
+tags:
+  - webhooks
+  - idempotency
+startingRepoRefs:
+  - github.com:praisel-ekpenyong/software-factory@0000000000000000000000000000000000000000

@@ -1,0 +1,9 @@
+description: macOS sandbox for platform-specific verification.
+instanceShape:
+  vcpus: 4
+  memoryGb: 8
+platform:
+  os: macos
+  arch: aarch64
+  mac:
+    version: "15"

@@ -1,0 +1,19 @@
+name: Implementation Bench
+description: Compares task-worker model configurations on past implementation tasks.
+stage: implement
+configurations:
+  - name: opus-claude-code
+    workers:
+      - worker: task-worker
+        harness:
+          type: claude-code
+          model: claude-opus-4-6
+          auth:
+            source: environment
+  - name: sonnet-default
+    workers:
+      - worker: task-worker
+        model: claude-sonnet-4-6
+tasks:
+  - fix-duplicate-webhook
+  - add-rate-limit

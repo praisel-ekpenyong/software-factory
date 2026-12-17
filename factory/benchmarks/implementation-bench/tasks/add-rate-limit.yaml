@@ -1,0 +1,8 @@
+title: Add rate limiting to the public API
+prompt: Add per-client rate limiting to the public API with a clear 429 response and tests for the limit boundary.
+successCriteria: Limit enforced per client, 429 body explains retry timing, boundary tests pass, existing tests stay green.
+tags:
+  - api
+  - security
+startingRepoRefs:
+  - github.com:praisel-ekpenyong/software-factory@0000000000000000000000000000000000000000

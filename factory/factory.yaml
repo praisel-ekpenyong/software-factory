@@ -1,0 +1,187 @@
+# Anita's Software Factory — an Open Factory Spec (v0.2.0) definition.
+# Spec: https://github.com/warpdotdev/open-factory-spec (MIT)
+# Change the repository owner/name below to your real GitHub repos.
+schemaVersion: "0.2.0"
+name: anitas-software-factory
+description: Shared agent setup for Anita's projects — triage to merge, with security checks and human gates.
+
+codeForges:
+  - github
+
+repositories:
+  - owner: praisel-ekpenyong
+    name: software-factory
+  - owner: praisel-ekpenyong
+    name: demo-app
+    deferred: true
+
+# Secret NAMES only. Values live in the runtime environment, never in files.
+secrets:
+  - GITHUB_TOKEN
+  - ERROR_WEBHOOK_SECRET
+
+integrations:
+  - type: github
+  - type: slack
+  - type: linear
+
+workerDefaults:
+  model: claude-sonnet-4-6
+  runner: linux-standard
+  secrets:
+    - GITHUB_TOKEN
+
+scorerDefaults:
+  model: claude-haiku-4-5
+  runner: linux-standard
+
+blueprint:
+  worker: foreman
+  start:
+    to: intake
+  stages:
+    intake:
+      displayName: Intake
+      worker: foreman
+      outputs: Restated goal, links, and acceptance criteria.
+      prompt:
+        file: stages/intake.md
+      to:
+        - stage: research
+          when: The request needs investigation before anyone can scope it.
+        - stage: triage
+          when: The request is already clear enough to scope directly.
+
+    research:
+      displayName: Research
+      worker: researcher
+      inputs: Intake summary and linked context.
+      outputs: Findings, affected files, and open questions.
+      prompt:
+        file: stages/research.md
+      to: triage
+
+    triage:
+      displayName: Triage
+      worker: task-worker
+      inputs: Intake summary and research findings if any.
+      outputs: Scope classification, size estimate, and duplicate check.
+      prompt:
+        file: stages/triage.md
+      gates:
+        unclear_goal:
+          when: The goal is unclear or acceptance criteria are missing.
+          prompt: The goal needs a human decision before work starts. Clarify or approve the scope.
+          outputs: "'approved' to proceed, or 'revise' with the clarified goal."
+      to:
+        - stage: spec
+          when: A spec is needed, or the change spans multiple modules or schemas.
+        - stage: implement
+          when: Well-defined change in one place, no spec needed.
+        - stage: handoff
+          when: Duplicate, already done, or a question that can be answered directly.
+
+    spec:
+      displayName: Spec
+      worker: task-worker
+      inputs: Triage findings.
+      outputs: Spec document path, plan, and rollout notes.
+      prompt:
+        file: stages/spec.md
+      gates:
+        spec_signoff:
+          when: The spec changes a public interface, data model, or security boundary.
+          prompt: Review the proposed spec and confirm whether it is safe to build.
+          outputs: "'approved' to proceed, or 'revise' with requested changes."
+      to:
+        - stage: spec
+          when: The gate returned 'revise' with feedback.
+        - stage: implement
+          when: The spec is approved and ready to build.
+
+    implement:
+      displayName: Implement
+      worker: task-worker
+      inputs: Triage findings and approved spec if any.
+      outputs: Diff summary and test verification output.
+      prompt:
+        file: stages/implement.md
+      to: security-check
+
+    security-check:
+      displayName: Security check
+      worker: security
+      inputs: Implementation diff.
+      outputs: Security findings with severity, or a clean bill.
+      prompt:
+        file: stages/security-check.md
+      to:
+        - stage: implement
+          when: A high or critical finding must be fixed before review.
+        - stage: review
+          when: No blocking security findings remain.
+
+    review:
+      displayName: Review
+      worker: reviewer
+      inputs: Diff, tests, and security findings.
+      outputs: Review verdict and requested changes if any.
+      prompt:
+        file: stages/review.md
+      to:
+        - stage: implement
+          when: The reviewer requested changes.
+        - stage: merge-gate
+          when: The change is approved and ready to merge.
+
+    merge-gate:
+      displayName: Merge gate
+      worker: foreman
+      inputs: Approved diff, test output, and risk summary.
+      outputs: Merge decision and pull request link.
+      prompt:
+        file: stages/merge-gate.md
+      gates:
+        human_merge:
+          when: The change touches a sensitive area or the risk score is not clearly low.
+          prompt: A human should look at this before it merges. Approve the merge or send it back.
+          outputs: "'approved' to merge, or 'revise' to send it back for changes."
+      to:
+        - stage: implement
+          when: The human gate returned 'revise'.
+        - stage: handoff
+          when: Merged, or handed to a human who merged it.
+
+    handoff:
+      displayName: Handoff
+      worker: foreman
+      inputs: Final result and links.
+      outputs: Plain-language summary for the requester.
+      prompt:
+        file: stages/handoff.md
+      to: end
+
+    # Disconnected nested scope: entered directly by the nightly-qa automation,
+    # like the QA graph in Warp's live factory. It does not talk to the graph above.
+    qa:
+      displayName: QA sweep
+      worker: reviewer
+      start:
+        to: qa-explore
+      stages:
+        qa-explore:
+          displayName: Explore staging
+          worker: reviewer
+          outputs: Issues found while clicking through the app.
+          prompt:
+            file: stages/qa-explore.md
+          to: qa-report
+        qa-report:
+          displayName: File findings
+          worker: reviewer
+          inputs: QA findings.
+          outputs: Filed issues, ready for the main blueprint to pick up.
+          prompt:
+            file: stages/qa-report.md
+          to: end
+      to: end

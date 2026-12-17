@@ -1,0 +1,14 @@
+description: Larger Linux sandbox for implementation work and test suites.
+instanceShape:
+  vcpus: 4
+  memoryGb: 8
+platform:
+  os: linux
+  arch: x86_64
+  linux:
+    dockerImage: node:22-bookworm
+capabilities:
+  computerUse: true
+setupCommands:
+  - export PAGER=cat
+  - corepack enable

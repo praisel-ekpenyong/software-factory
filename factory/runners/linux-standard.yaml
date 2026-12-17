@@ -1,0 +1,11 @@
+description: Standard Linux x86_64 sandbox for general factory work.
+instanceShape:
+  vcpus: 2
+  memoryGb: 4
+platform:
+  os: linux
+  arch: x86_64
+  linux:
+    dockerImage: python:3.12-bookworm
+setupCommands:
+  - export PAGER=cat
